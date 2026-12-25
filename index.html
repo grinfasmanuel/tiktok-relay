@@ -18,7 +18,7 @@
     var f = document.createElement('iframe');
     f.src = 'https://www.tiktok.com/player/v1/' + id +
             '?embed_from=webapp_share&autoplay=1&controls=0&music_info=0&description=0' +
-            (p.get('muted') === '1' ? '&muted=0' : '');
+            (p.get('muted') === '0' ? '&muted=0' : '');
     f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share';
     f.setAttribute('allowfullscreen', '');
     document.body.appendChild(f);
