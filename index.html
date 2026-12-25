@@ -14,19 +14,48 @@
   // Uso: tiktok-player.html?id=NUMERO_DEL_VIDEO[&muted=1]
   var p = new URLSearchParams(location.search);
   var id = (p.get('id') || '').replace(/\D/g, '');
+  var wantMuted = p.get('muted') === '1';
+  var f = null;
+
   if (id) {
-    var f = document.createElement('iframe');
+    f = document.createElement('iframe');
     f.src = 'https://www.tiktok.com/player/v1/' + id +
             '?embed_from=webapp_share&autoplay=1&controls=0&music_info=0&description=0' +
-            (p.get('muted') === '0' ? '&muted=0' : '');
+            (wantMuted ? '&muted=1&force_muted=1' : '');
     f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share';
     f.setAttribute('allowfullscreen', '');
     document.body.appendChild(f);
   }
-  // Reenvía al widget los avisos del reproductor (por ejemplo, cuando el video termina)
+
+  // Manda un comando al reproductor de TikTok
+  function sendToPlayer(type, value) {
+    if (f && f.contentWindow) {
+      f.contentWindow.postMessage({ type: type, value: value, 'x-tiktok-player': true }, '*');
+    }
+  }
+
+  // Con autoplay, TikTok suele arrancar sin sonido. Le pedimos que lo active
+  // apenas está listo y empieza a reproducir (varios intentos, porque el
+  // reproductor ignora comandos hasta que arranca).
+  function activarSonido() {
+    if (wantMuted) return;
+    [0, 300, 1000, 2500].forEach(function (ms) {
+      setTimeout(function () { sendToPlayer('unMute'); }, ms);
+    });
+  }
+
   window.addEventListener('message', function (e) {
     var d = e.data;
-    if (d && typeof d === 'object' && d['x-tiktok-player']) parent.postMessage(d, '*');
+    if (!d || typeof d !== 'object' || !d['x-tiktok-player']) return;
+
+    if (f && e.source === f.contentWindow) {
+      // Del reproductor hacia el widget
+      if (d.type === 'onPlayerReady' || (d.type === 'onStateChange' && d.value === 1)) activarSonido();
+      parent.postMessage(d, '*');
+    } else if (e.source === parent && f && f.contentWindow) {
+      // Del widget hacia el reproductor
+      f.contentWindow.postMessage(d, '*');
+    }
   });
 </script>
 </body>
